@@ -41,6 +41,7 @@ def main() -> None:
         print(" -", paths["centres_csv"])
         print(" -", paths["children_csv"])
         print(" -", paths["measurements_csv"])
+        print(" -", paths["referrals_csv"])
         print("Saved isolated evaluation files (not used by detection algorithms):")
         print(" -", paths["evaluation_labels_csv"])
         print(" -", paths["summary_json"])

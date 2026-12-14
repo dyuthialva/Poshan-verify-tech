@@ -59,6 +59,7 @@ class GeneratedDataset:
     centres_df: pd.DataFrame
     children_df: pd.DataFrame
     measurements_df: pd.DataFrame
+    referrals_df: pd.DataFrame
     evaluation_labels_df: pd.DataFrame
     summary: dict
 
@@ -347,6 +348,44 @@ def generate_synthetic_dataset(
     measurements_df = pd.DataFrame(measurement_rows)
     evaluation_labels_df = pd.DataFrame(eval_rows)
 
+    # Generate deterministic synthetic pre-existing tracker referrals for urgent children.
+    urgent_children = children_df[children_df["has_urgent_clinical_alert"]].head(10)
+    referral_rows: list[dict] = []
+    facility_cycle = [("NRC", "Pragati Demo Nutrition Rehabilitation Centre"), ("PHC", "Sector Demo Primary Health Centre")]
+    for ref_idx, row in enumerate(urgent_children.to_dict(orient="records"), start=1):
+        fac_type, fac_name = facility_cycle[(ref_idx - 1) % len(facility_cycle)]
+        referral_rows.append(
+            {
+                "referral_code": f"SYN-REF-{ref_idx:04d}",
+                "child_code": row["child_code"],
+                "centre_code": row["centre_code"],
+                "facility_type": fac_type,
+                "facility_name": fac_name,
+                "reason": row["urgent_alert_note"] or "Synthetic urgent SAM follow-up referral",
+                "status": "PENDING",
+                "referred_date": VISIT_DATES[-1].isoformat(),
+                "notes": "Pre-existing synthetic tracker referral record",
+                "is_synthetic": True,
+                "data_source": DATA_SOURCE_LABEL,
+            }
+        )
+    referrals_df = pd.DataFrame(
+        referral_rows,
+        columns=[
+            "referral_code",
+            "child_code",
+            "centre_code",
+            "facility_type",
+            "facility_name",
+            "reason",
+            "status",
+            "referred_date",
+            "notes",
+            "is_synthetic",
+            "data_source",
+        ],
+    )
+
     summary = {
         "seed": seed,
         "data_source": DATA_SOURCE_LABEL,
@@ -355,6 +394,7 @@ def generate_synthetic_dataset(
         "potential_measurements_count": int(len(measurements_df)),
         "recorded_measurements_count": int((~measurements_df["is_missing"]).sum()),
         "missing_measurements_count": int(measurements_df["is_missing"].sum()),
+        "referrals_count": int(len(referrals_df)),
         "baseline_nutrition_counts": children_df["baseline_nutrition_status"].value_counts().to_dict(),
         "urgent_clinical_alerts_count": int(children_df["has_urgent_clinical_alert"].sum()),
         "evaluation_label_counts": evaluation_labels_df["injected_label"].value_counts().to_dict(),
@@ -369,6 +409,7 @@ def generate_synthetic_dataset(
         centres_df=centres_df,
         children_df=children_df,
         measurements_df=measurements_df,
+        referrals_df=referrals_df,
         evaluation_labels_df=evaluation_labels_df,
         summary=summary,
     )
@@ -386,12 +427,14 @@ def save_synthetic_files(
     centres_path = synthetic_dir / "centres.csv"
     children_path = synthetic_dir / "children.csv"
     measurements_path = synthetic_dir / "measurements.csv"
+    referrals_path = synthetic_dir / "referrals.csv"
     eval_labels_path = evaluation_dir / "injected_error_labels.csv"
     summary_path = evaluation_dir / "generation_summary.json"
 
     dataset.centres_df.to_csv(centres_path, index=False)
     dataset.children_df.to_csv(children_path, index=False)
     dataset.measurements_df.to_csv(measurements_path, index=False)
+    dataset.referrals_df.to_csv(referrals_path, index=False)
     dataset.evaluation_labels_df.to_csv(eval_labels_path, index=False)
     summary_path.write_text(json.dumps(dataset.summary, indent=2), encoding="utf-8")
 
@@ -399,6 +442,7 @@ def save_synthetic_files(
         "centres_csv": centres_path,
         "children_csv": children_path,
         "measurements_csv": measurements_path,
+        "referrals_csv": referrals_path,
         "evaluation_labels_csv": eval_labels_path,
         "summary_json": summary_path,
     }

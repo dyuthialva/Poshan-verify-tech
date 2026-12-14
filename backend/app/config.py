@@ -18,6 +18,7 @@ class BaseConfig:
 
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-secret-change-locally")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    TRACKER_API_BASE_URL = os.getenv("TRACKER_API_BASE_URL", "")
     ENVIRONMENT_NAME = "base"
 
 
