@@ -21,6 +21,15 @@ class BaseConfig:
     TRACKER_API_BASE_URL = os.getenv("TRACKER_API_BASE_URL", "")
     ENVIRONMENT_NAME = "base"
 
+    # Configurable Layer 1 illustrative verification thresholds (not official WHO/GoI standards).
+    QUALITY_MIN_RECORDS = int(os.getenv("QUALITY_MIN_RECORDS", "10"))
+    QUALITY_ROUNDING_THRESHOLD_PCT = float(os.getenv("QUALITY_ROUNDING_THRESHOLD_PCT", "40.0"))
+    QUALITY_REPETITION_THRESHOLD_PCT = float(os.getenv("QUALITY_REPETITION_THRESHOLD_PCT", "30.0"))
+    QUALITY_MISSING_THRESHOLD_PCT = float(os.getenv("QUALITY_MISSING_THRESHOLD_PCT", "10.0"))
+    QUALITY_PEER_MAD_Z_THRESHOLD = float(os.getenv("QUALITY_PEER_MAD_Z_THRESHOLD", "4.0"))
+    QUALITY_MIN_WEIGHT_STD_KG = float(os.getenv("QUALITY_MIN_WEIGHT_STD_KG", "1.70"))
+    QUALITY_SCALE_SHIFT_THRESHOLD_KG = float(os.getenv("QUALITY_SCALE_SHIFT_THRESHOLD_KG", "0.28"))
+
 
 class DevelopmentConfig(BaseConfig):
     """Local development configuration using SQLite."""

@@ -20,27 +20,34 @@
 
 - [x] **Phase 2 — Database Models & Reproducible Synthetic Dataset**
   - [x] Add `pandas` and `numpy` to `backend/requirements.txt` and install into `backend\.venv`
-  - [x] Create 7 SQLAlchemy models: `AnganwadiCentre`, `Child`, `Measurement`, `SupervisoryVisit`, `VerificationRecord`, `FollowUpCase`, `Referral`
+  - [x] Create core SQLAlchemy models: `AnganwadiCentre`, `Child`, `Measurement`, `SupervisoryVisit`, `VerificationRecord`, `FollowUpCase`, `Referral`
   - [x] Build deterministic synthetic data generator (`seed = 42`) in `backend/app/integrations/synthetic_generator.py`
   - [x] Generate 30 centres, 60 children/centre (1,800 synthetic children), 6 months history (10,800 potential measurement slots: 10,545 recorded, 255 missing)
   - [x] Include all 8 scenarios + mixed-error demo centre `AWC-021`
   - [x] Isolate injected error labels in `data/evaluation/injected_error_labels.csv` (never stored in SQLite or `data/synthetic/`)
   - [x] Create CLI command `backend/scripts/init_synthetic_data.py`
-  - [x] Run validation tests (`pytest`: 8 passed) and verify actual database counts
 
-- [ ] **Phase 3 — Layer 1 MVP (Verify): Data Quality Analytics, Centre Profiles, Visits & Verification Records**
-  - [ ] Implement statistical detectors (rounding/digit preference, repeated weights, systematic scale bias/peer anomalies, unusually similar values, missingness) without reading `data/evaluation/`
-  - [ ] Build explainable non-punitive centre quality profiles API
-  - [ ] Build supervisory visits & verification/remeasurement record APIs preserving original measurements
-  - [ ] Add pytest tests for Layer 1 analytics and verification workflows
+- [x] **Phase 3 — Simulated Poshan Tracker API & Sync Integration**
+  - [x] Create mock provider (`backend/app/integrations/mock_tracker_provider.py`) and endpoints `GET /mock-tracker/centres`, `/children`, `/measurements`, `/referrals`
+  - [x] Create swappable tracker boundary (`backend/app/integrations/tracker_client.py`: `BasePoshanTrackerClient`, `LocalMockTrackerClient`, `HttpPoshanTrackerClient`)
+  - [x] Add `SyncRun` model and implement `POST /api/sync` and `GET /api/sync/status` with validation, deduplication, and sync timestamp tracking
+  - [x] Verify sync import, duplicate prevention, validation, and `referrals.csv` generation
 
-- [ ] **Phase 4 — Layer 2 & Layer 3 MVP (Prioritise, Act & Close)**
-  - [ ] Implement longitudinal declining growth screening & missed SAM/MAM visit detection
-  - [ ] Implement urgent clinical alert bypass (skips Layer 1 verification queue) & prioritised worklist API
-  - [ ] Implement follow-up case creation, assignment, status updates, closure, and referral APIs
-  - [ ] Add pytest tests for urgent bypass, prioritisation, cases, and referrals
+- [x] **Phase 4 — Layer 1: VERIFY (Statistical Verification Engine)**
+  - [x] Install `scipy==1.17.1` and update `backend/requirements.txt`
+  - [x] Implement `backend/app/analytics/quality_engine.py` (rounding detection, repeated measurements, basic plausibility/missingness, abnormal spread SD, median+MAD peer comparison with zero-MAD/small-sample guards)
+  - [x] Implement explainable rule-based priority system (`Routine`, `Review`, `High priority`, `Insufficient data`) with configurable thresholds and anti-double-counting
+  - [x] Implement `backend/app/services/quality_service.py` and `backend/app/routes/quality_routes.py`: `GET /api/quality/centres`, `GET /api/quality/centres/<centre_id>`, `GET /api/quality/summary`
+  - [x] Add `backend/tests/test_quality_verify.py` (never accessing hidden evaluation labels) and inspect `AWC-021` calculated profile
 
-- [ ] **Phase 5 — Frontend MVP Dashboard & End-to-End Evaluation**
+- [ ] **Phase 5 — Layer 1 Workflows + Layer 2 & Layer 3 MVP (Prioritise, Act & Close)**
+  - [ ] Supervisory visits & verification/remeasurement record APIs preserving original measurements
+  - [ ] Longitudinal declining growth screening & missed SAM/MAM visit detection
+  - [ ] Urgent clinical alert bypass (skips Layer 1 verification queue) & prioritised worklist API
+  - [ ] Follow-up case creation, assignment, status updates, closure, and referral APIs
+  - [ ] Add pytest tests for workflows, urgent bypass, prioritisation, cases, and referrals
+
+- [ ] **Phase 6 — Frontend MVP Dashboard & End-to-End Evaluation**
   - [ ] Build multi-page React + Tailwind v4 + Recharts + Lucide UI connected to live Flask endpoints
   - [ ] Clearly display synthetic data disclaimers across UI
   - [ ] Run post-hoc blind evaluation against `data/evaluation/injected_error_labels.csv`
@@ -51,25 +58,19 @@
 ## Latest Handoff
 
 - **Date**: 2026-12-14
-- **Completed Phase**: Phase 2 — Database Models & Reproducible Synthetic Dataset
-- **What Was Built in Phase 2**:
-  - **SQLAlchemy Models (`backend/app/models/`)**:
-    - `centre.py`: `AnganwadiCentre`
-    - `child.py`: `Child`
-    - `measurement.py`: `Measurement` (original measurements preserved immutably; no error-injection columns)
-    - `verification.py`: `SupervisoryVisit`, `VerificationRecord`
-    - `case.py`: `FollowUpCase`, `Referral`
-  - **Synthetic Generator (`backend/app/integrations/synthetic_generator.py`) & CLI (`backend/scripts/init_synthetic_data.py`)**:
-    - Reproducible generation with `seed = 42` using Python, Pandas, and NumPy.
-    - Operational files written to `data/synthetic/` (`centres.csv`, `children.csv`, `measurements.csv`) and seeded into `backend/instance/poshan_verify.db`.
-    - Ground-truth injected error labels written **only** to `data/evaluation/injected_error_labels.csv` and `data/evaluation/generation_summary.json`.
-- **Actual Record Counts Observed (Seed = 42)**:
-  - `anganwadi_centres`: **30** (`AWC-001`..`AWC-030`)
-  - `children`: **1,800** (`60` per centre; baseline `NORMAL`: 1,485, `MAM`: 212, `SAM`: 103; `urgent_clinical_alerts`: 7)
-  - `measurements`: **10,800** potential slots across 6 months (`2026-07`..`2026-12`): **10,545** recorded, **255** missing.
-  - `AWC-021` (mixed-error demo centre, 360 slots): `NORMAL`: 79, `EXCESSIVE_ROUNDING`: 63, `SCALE_BIAS_PLUS_0_3`: 60, `REPEATED_WEIGHT`: 40, `PREVIOUSLY_MAM`: 39, `UNUSUALLY_SIMILAR`: 32, `DECLINING_GROWTH`: 24, `MISSING_MEASUREMENT`: 12, `PREVIOUSLY_SAM`: 11.
+- **Completed Phase**: Phase 4 — Layer 1: VERIFY (Statistical Verification Engine)
+- **Files Added/Updated in Phase 3 & Phase 4**:
+  - Phase 3: `backend/app/models/sync_run.py`, `backend/app/integrations/mock_tracker_provider.py`, `backend/app/integrations/tracker_client.py`, `backend/app/services/sync_service.py`, `backend/app/routes/mock_tracker_routes.py`, `backend/app/routes/sync_routes.py`, `backend/tests/test_mock_tracker_and_sync.py`.
+  - Phase 4: `backend/requirements.txt` (`scipy>=1.13.0,<2.0`), `backend/app/config.py` (configurable quality thresholds), `backend/app/analytics/quality_engine.py`, `backend/app/services/quality_service.py`, `backend/app/routes/quality_routes.py`, `backend/tests/test_quality_verify.py`.
+- **Calculated Quality Summary Observed Across 30 Centres (Live SQLite, Seed = 42)**:
+  - `total_centres`: **30** (`High priority`: **1**, `Review`: **6**, `Routine`: **23**, `Insufficient data`: **0**)
+  - `total_measurement_slots`: **10,800** (`10,545` recorded, `255` missing)
+  - Peer benchmarks (median / MAD): `rounding_pct` `2.26% / 0.535`, `repeated_pct` `0.705% / 0.355`, `missing_pct` `1.94% / 0.975`, `weight_std_kg` `2.28 kg / 0.115`, `age_adjusted_weight_shift_kg` `-0.028 kg / 0.08`.
+  - **`AWC-021` Calculated Profile**:
+    - `priority`: **`High priority`** (`independent_warning_count: 2` — `rounding_preference`, `repeated_weights`)
+    - Metrics: `72 of 348` measurements end in `.0` or `.5` kg (`20.7%`, peer modified Z `23.24`); `75 of 284` comparable weights unchanged (`26.4%`, peer modified Z `48.84`); `12 of 360` missing (`3.33%`).
+    - Flagged centres (`Review`): `AWC-022` & `AWC-023` (`rounding_preference`, anti-double-counting avoided inflating rounding-induced repetition), `AWC-024` (`repeated_weights`), `AWC-026` (`scale_calibration_shift`), `AWC-027` (`narrow_distribution`), `AWC-028` (`missing_measurements`).
 - **Checks Run & Observed Results**:
-  - `backend\.venv\Scripts\python.exe scripts\init_synthetic_data.py --reset` completed cleanly.
-  - `backend\.venv\Scripts\python.exe -m pytest -v`: **8 passed in 1.38s** (`test_health.py`: 4 tests; `test_models_and_synthetic.py`: 4 tests covering all 7 tables, CRUD relationships, reproducibility, label isolation, and `AWC-021`).
-- **Next Action (Phase 3)**:
-  - Wait for explicit user prompt requesting Phase 3 (Layer 1 MVP analytics, centre quality profiles, supervisory visits, and verification records).
+  - `backend\.venv\Scripts\python.exe -m pytest -v`: **18 passed in 3.46s** across `test_health.py` (4), `test_mock_tracker_and_sync.py` (4), `test_models_and_synthetic.py` (4), and `test_quality_verify.py` (6).
+- **Next Action**:
+  - Wait for explicit user prompt requesting the next phase (Layer 1 verification workflows / Layer 2 Prioritise / Layer 3 Act & Close).

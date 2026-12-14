@@ -8,6 +8,7 @@ from app.config import CONFIG_MAP, INSTANCE_DIR
 from app.extensions import db
 from app.routes.health_routes import health_bp
 from app.routes.mock_tracker_routes import mock_tracker_bp
+from app.routes.quality_routes import quality_bp
 from app.routes.sync_routes import sync_bp
 from app.utils.errors import register_error_handlers
 
@@ -36,6 +37,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
 
     app.register_blueprint(health_bp)
     app.register_blueprint(mock_tracker_bp)
+    app.register_blueprint(quality_bp)
     app.register_blueprint(sync_bp)
     register_error_handlers(app)
 
