@@ -1,0 +1,51 @@
+# Virtual environments and Python artifacts
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js and Frontend build artifacts
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
+# Databases and generated runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+instance/
+data/generated/
+*.log
+
+# Environment variables, secrets, and private data
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+private_data/
+
+# OS and Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
