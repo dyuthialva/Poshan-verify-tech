@@ -27,6 +27,7 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     app.json.sort_keys = False
     INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
 
+    from app.models import workflow  # noqa: F401
     db.init_app(app)
 
     # Register models and initialize tables for configured SQLite database.
@@ -35,6 +36,8 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
     with app.app_context():
         db.create_all()
 
+    from app.routes.workflow import bp
+    app.register_blueprint(bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(mock_tracker_bp)
     app.register_blueprint(quality_bp)

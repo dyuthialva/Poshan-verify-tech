@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from app.extensions import db
+from app.models.workflow import CaseEvent
 from app.integrations.tracker_client import BasePoshanTrackerClient, get_tracker_client
 from app.models import AnganwadiCentre, Child, FollowUpCase, Measurement, Referral, SyncRun
 
@@ -242,7 +243,7 @@ def sync_from_tracker(tracker_client: BasePoshanTrackerClient | None = None) -> 
         child = existing_children[row["child_code"].strip()]
         open_case = (
             FollowUpCase.query.filter_by(child_id=child.id)
-            .filter(FollowUpCase.status != "CLOSED")
+            .filter(FollowUpCase.status.notin_(["Closed", "CLOSED"]))
             .first()
         )
         if open_case is None:
@@ -257,7 +258,8 @@ def sync_from_tracker(tracker_client: BasePoshanTrackerClient | None = None) -> 
                 trigger_source="URGENT_BYPASS" if child.has_urgent_clinical_alert else "TRACKER_REFERRAL_SYNC",
                 priority_level="URGENT" if child.has_urgent_clinical_alert else "HIGH",
                 bypassed_verification=bool(child.has_urgent_clinical_alert),
-                status="REFERRED",
+                status="Referred",
+                due_date=_parse_iso_date(row["referred_date"]),
                 is_synthetic=bool(row.get("is_synthetic", True)),
             )
             db.session.add(open_case)
@@ -276,6 +278,8 @@ def sync_from_tracker(tracker_client: BasePoshanTrackerClient | None = None) -> 
             is_synthetic=bool(row.get("is_synthetic", True)),
         )
         db.session.add(referral)
+        open_case.status = "Referred"
+        db.session.add(CaseEvent(case_id=open_case.id, day=referral.referred_date, action="Tracker referral", detail=f"{referral.facility_name} · {referral.reason}"))
         imported_referrals += 1
 
     completed_at = datetime.now(timezone.utc)

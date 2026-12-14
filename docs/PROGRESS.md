@@ -40,22 +40,22 @@
   - [x] Implement `backend/app/services/quality_service.py` and `backend/app/routes/quality_routes.py`: `GET /api/quality/centres`, `GET /api/quality/centres/<centre_id>`, `GET /api/quality/summary`
   - [x] Add `backend/tests/test_quality_verify.py` (never accessing hidden evaluation labels) and inspect `AWC-021` calculated profile
 
-- [ ] **Phase 5 — Layer 1 Workflows + Layer 2 & Layer 3 MVP (Prioritise, Act & Close)**
-  - [ ] Supervisory visits & verification/remeasurement record APIs preserving original measurements
-  - [ ] Longitudinal declining growth screening & missed SAM/MAM visit detection
-  - [ ] Urgent clinical alert bypass (skips Layer 1 verification queue) & prioritised worklist API
-  - [ ] Follow-up case creation, assignment, status updates, closure, and referral APIs
-  - [ ] Add pytest tests for workflows, urgent bypass, prioritisation, cases, and referrals
+- [x] **Phase 6 (includes Phase 5 visits) — Layer 1 Workflows + Layer 2 & Layer 3 MVP (Prioritise, Act & Close)**
+  - [x] Supervisory visits & verification/remeasurement record APIs preserving original measurements
+  - [x] Longitudinal declining growth screening & missed SAM/MAM visit detection
+  - [x] Urgent clinical alert bypass (skips Layer 1 verification queue) & prioritised worklist API
+  - [x] Follow-up case creation, assignment, status updates, closure, and referral APIs
+  - [x] Add pytest tests for workflows, urgent bypass, prioritisation, cases, and referrals
 
-- [ ] **Phase 6 — Frontend MVP Dashboard & End-to-End Evaluation**
-  - [ ] Build multi-page React + Tailwind v4 + Recharts + Lucide UI connected to live Flask endpoints
-  - [ ] Clearly display synthetic data disclaimers across UI
-  - [ ] Run post-hoc blind evaluation against `data/evaluation/injected_error_labels.csv`
-  - [ ] Verify full `pytest` suite and `npm run build`
+- [x] **Phase 7 — Frontend MVP Dashboard & End-to-End Evaluation**
+  - [x] Build multi-page React + Tailwind v4 + Recharts + Lucide UI connected to live Flask endpoints
+  - [x] Clearly display synthetic data disclaimers across UI
+  - [x] Evaluate 100 independently simulated centres over ten seeds with hidden scoring labels
+  - [x] Verify full `pytest` suite and `npm run build`
 
 ---
 
-## Latest Handoff
+## Phase 4 archive
 
 - **Date**: 2026-12-14
 - **Completed Phase**: Phase 4 — Layer 1: VERIFY (Statistical Verification Engine)
@@ -72,5 +72,19 @@
     - Flagged centres (`Review`): `AWC-022` & `AWC-023` (`rounding_preference`, anti-double-counting avoided inflating rounding-induced repetition), `AWC-024` (`repeated_weights`), `AWC-026` (`scale_calibration_shift`), `AWC-027` (`narrow_distribution`), `AWC-028` (`missing_measurements`).
 - **Checks Run & Observed Results**:
   - `backend\.venv\Scripts\python.exe -m pytest -v`: **18 passed in 3.46s** across `test_health.py` (4), `test_mock_tracker_and_sync.py` (4), `test_models_and_synthetic.py` (4), and `test_quality_verify.py` (6).
-- **Next Action**:
-  - Wait for explicit user prompt requesting the next phase (Layer 1 verification workflows / Layer 2 Prioritise / Layer 3 Act & Close).
+
+## Phase 6
+Added priorities, cases, event history and visit endpoints. Active by default unless a dated exclusion applies. Two consecutive weight losses prompt review only. Tested missed measurement through closure and equipment reporting. 19 tests passed.
+
+## Phase 7
+Connected React Router views for Overview, Verify, Prioritise and Act & Close. Built and linted the frontend and exercised sync, visit generation, remeasurement and referral closure in Chromium. Synced pending referrals must not treat administrative notes as outcomes.
+
+## Synthetic evaluation
+The frozen default rules scored ten independent 100-centre simulations. Each method used 20 visits per seed. Random, rule-based and combined selection reached 72, 199 and 162 injected centres respectively out of 400 affected. Independent repeats confirmed discrepancies at 56, 153 and 130 of these. See frontend/public/simulation for JSON and CSV, Evaluation for the bar chart, and README for assumptions. These are synthetic selection results only.
+
+## Latest handoff · 14 December 2026
+- Completed the requested Phase 6, Phase 7, simulation and final review. Earlier roadmap numbering is historical.
+- Start with README PowerShell instructions and docs/DEMO_GUIDE.md. Demo date is 31 December 2026. The reset command isolates the database, tracker CSVs and hidden labels under backend/instance.
+- Verified Flask startup, SQLite initialisation, Vite proxy, synthetic sync, profile search, visit generation and remeasurement. Chromium covered the Missing filter through case creation, assignment, assessment, referral, outcome and closure. All five routes fit widths 1366, 1920 and 390. Reviewed the calculated evaluation table and chart. Reset afterwards.
+- Backend pytest passed 19 tests. Frontend ESLint and production build passed. Checks ran on Linux with Python 3.12, Node 24 and Chromium. Windows commands were documented but not executed on Windows.
+- Remaining limitations include simulated sources and outcomes, illustrative weight-only screening, database-managed exclusions, single-user operation and one verification record per visit. No live integration, authentication, scheduler, notifications, clinical validation or Isolation Forest.

@@ -5,144 +5,80 @@
 
 Poshan Verify is a functional proof-of-concept (PoC) **decision-support and data-quality module** designed to work alongside the Government of India's existing **Poshan Tracker** infrastructure. It helps improve the reliability of child growth measurements, prioritise vulnerable children for timely care, and ensure documented follow-up of nutritional concerns.
 
----
+**Prototype • Synthetic child-level data**
 
-## Important Data & Integration Disclaimer
+The demo runs on local Flask, SQLite and React. It uses a simulated tracker and a fixed review date of 31 December 2026. It makes no government requests, diagnoses or treatment recommendations. Follow the [75-second demonstration](docs/DEMO_GUIDE.md).
 
-- **No Live Government Integration**: We do **not** have authorised access to private Poshan Tracker records or authenticated government APIs. This repository does **not** connect to any live government endpoint.
-- **Simulated Poshan Tracker API**: Child, centre, and measurement records used in this PoC will be **100% synthetic** and served through a separate simulated tracker boundary (`integrations/` + `/mock-tracker` proxy), kept strictly separate from Poshan Verify's analytics and decision-support logic.
-- **Real Public Reference Data**: Anthropometric reference calculations will use verifiable, published **WHO Child Growth Standards** data stored under `data/public/`, clearly separated from synthetic operational records in `data/synthetic/`.
-- **Decision-Support Only**: Poshan Verify never automatically diagnoses medical conditions or prescribes treatment, never blocks urgent care or nutrition entitlements due to data-quality flags, and never computes punitive worker scores.
+## Install once in PowerShell
 
----
-
-## Three-Layer Architecture
-
-### Layer 1 — VERIFY (Data Reliability & Supportive Quality Assurance)
-- Statistical quality checks on anthropometric records: terminal-digit preference, repeated/copied measurements, anthropometric plausibility, and abnormal centre-level measurement distributions.
-- Robust peer comparison (median/MAD/IQR across comparable centres) and explainable centre-level quality profiles.
-- Field verification workflows: targeted and random supervisory visits, independent remeasurement, equipment fault reporting, and audited corrections that preserve original measurements.
-
-### Layer 2 — PRIORITISE (Vulnerability & Triage)
-- Longitudinal growth trend analysis and growth concern screening.
-- Tracking previously vulnerable SAM/MAM children who miss scheduled measurements.
-- Prioritised child follow-up worklists.
-- **Urgent clinical bypass**: Urgent existing clinical alerts bypass the verification queue immediately so care is never delayed.
-
-### Layer 3 — ACT AND CLOSE (Case Lifecycle & Accountability)
-- Case creation, responsible personnel assignment, and programme-configurable deadlines.
-- Assessment tracking, referral tracking, deadline/severity escalation, outcome documentation, follow-up & closure, and immutable audit history.
-
----
-
-## Technology Stack
-
-- **Frontend**: React, Vite, Tailwind CSS v4, Recharts, Lucide React, React Router
-- **Backend**: Python 3.12 target *(local Phase 1 `.venv` verified with Python 3.11.9)*, Flask, SQLAlchemy, SQLite
-- **Analytics**: Pandas, NumPy, SciPy, scikit-learn *(added in upcoming analytics phases)*
-- **Testing**: Pytest
-- **Scheduling**: APScheduler *(for scheduled checks where required in later phases)*
-
----
-
-## Current Repository Structure (Phase 1)
-
-```text
-Poshan-verify-tech/
-├── AGENTS.md                        # Complete AI & developer reference (rules, constraints, commands)
-├── README.md                        # Project overview and Windows PowerShell setup guide
-├── .gitignore                       # Excludes venvs, node_modules, SQLite DBs, secrets, generated data
-├── backend/                         # Poshan Verify Flask backend
-│   ├── app/
-│   │   ├── __init__.py              # Flask application factory (create_app)
-│   │   ├── config.py                # Environment-based configuration (dev, testing, prod)
-│   │   ├── extensions.py            # SQLAlchemy extension instance
-│   │   ├── models/                  # SQLAlchemy models package
-│   │   ├── routes/                  # Thin Flask blueprints (health_routes.py -> GET /api/health)
-│   │   ├── services/                # Business logic services (health_service.py)
-│   │   ├── analytics/               # Statistical & anthropometric analytics package
-│   │   ├── integrations/            # Simulated Poshan Tracker integration boundary
-│   │   └── utils/                   # Consistent JSON error handlers (errors.py)
-│   ├── scripts/                     # Standalone data & helper scripts
-│   ├── tests/                       # Pytest test suite (conftest.py, test_health.py)
-│   ├── .env.example                 # Sample backend environment variables
-│   ├── pytest.ini
-│   ├── requirements.txt
-│   └── run.py                       # Development server entrypoint (port 5000)
-├── frontend/                        # React + Vite + Tailwind CSS v4 frontend
-│   ├── src/
-│   │   ├── components/              # UI components (StatusBadge.jsx)
-│   │   ├── hooks/                   # React hooks (useBackendHealth.js)
-│   │   ├── layouts/                 # Page layouts (MainLayout.jsx)
-│   │   ├── pages/                   # Pages (LandingPage.jsx)
-│   │   ├── services/                # API service wrappers (healthService.js)
-│   │   ├── utils/                   # Shared fetch client (apiClient.js)
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js               # Port 5173 + proxy for /api & /mock-tracker -> localhost:5000
-├── data/
-│   ├── synthetic/                   # Synthetic datasets (gitignored except .gitkeep)
-│   ├── public/                      # Real public reference datasets (e.g., WHO standards)
-│   └── evaluation/                  # Hidden simulator evaluation manifests (gitignored except .gitkeep)
-└── docs/
-    ├── IMPLEMENTATION_PLAN.md       # Phase-by-phase build roadmap and architecture boundaries
-    └── PROGRESS.md                  # Live phase checklist and session handoff notes
-```
-
----
-
-## Documentation & Project Status
-
-- **Implementation Roadmap**: See [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)
-- **Current Progress & Handoff**: See [`docs/PROGRESS.md`](docs/PROGRESS.md)
-- **Developer & Agent Guidelines**: See [`AGENTS.md`](AGENTS.md)
-
-**Current Status**: **Phase 1 complete** (full-stack Flask + SQLAlchemy + SQLite and React + Vite + Tailwind CSS v4 scaffolding verified with live `/api/health` communication).
-
----
-
-## Windows PowerShell Setup & Running Both Servers
-
-Run the backend and frontend in **two separate Windows PowerShell terminals**.
-
-### Terminal 1 — Backend (Port 5000)
+Use Python 3.12 and Node.js 22.12+ or 24. Start at the repository root. Installation requires internet. The demo and evaluation run offline afterwards.
 
 ```powershell
-cd C:\Users\Dell\OneDrive\Desktop\Projects\Poshan-verify-tech\backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python run.py
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe demo.py reset
+cd ..\frontend
+npm ci
+cd ..
 ```
 
-> **Note**: If `pip install` encounters an SSL certificate inspection error on a college/corporate network, you can install using `uv` with the Windows certificate store:
-> ```powershell
-> uv pip install --system-certs --python .\.venv\Scripts\python.exe -r requirements.txt
-> ```
+## Start the demo
 
-Backend health endpoint: `http://localhost:5000/api/health`
-
-### Terminal 2 — Frontend (Port 5173)
+Open two PowerShell windows at the repository root. Start Flask in the first.
 
 ```powershell
-cd C:\Users\Dell\OneDrive\Desktop\Projects\Poshan-verify-tech\frontend
-npm install
+cd backend
+.\.venv\Scripts\python.exe demo.py
+```
+
+Start Vite in the second.
+
+```powershell
+cd frontend
 npm run dev
 ```
 
-Frontend landing page: `http://localhost:5173` (forwards `/api` and `/mock-tracker` requests to `http://localhost:5000`).
+Open http://localhost:5173. Check http://127.0.0.1:5000/api/health for the database connection. Use Ctrl+C to stop each server. The ordinary development launcher, run.py, uses a different database and the current date.
 
-### Running Checks (PowerShell)
+## Reset for a new presentation
+
+Stop Flask first. From the repository root run the following and refresh the browser.
 
 ```powershell
-# Backend tests
-cd C:\Users\Dell\OneDrive\Desktop\Projects\Poshan-verify-tech\backend
-.\.venv\Scripts\python.exe -m pytest -v
+cd backend
+.\.venv\Scripts\python.exe demo.py reset
+.\.venv\Scripts\python.exe demo.py
+```
 
-# Frontend production build
-cd C:\Users\Dell\OneDrive\Desktop\Projects\Poshan-verify-tech\frontend
+This replaces only backend/instance/synthetic_demo.sqlite3 and refreshes its isolated demo_source and demo_labels files. It discards prior demo actions. It ignores DATABASE_URL and external tracker configuration. Seed 42 fixes the sample, selection and scenario. Record identifiers may vary. Sync imports source referrals and skips known measurements, so queue counts may change.
+
+## Checks and optional evaluation
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\evaluate.py
+cd ..\frontend
+npm run lint
 npm run build
 ```
+
+Refresh Evaluation after regeneration. The app ships with [pooled CSV](frontend/public/simulation/summary.csv), [per-seed CSV](frontend/public/simulation/runs.csv) and [JSON including thresholds](frontend/public/simulation/results.json).
+
+## What works
+
+- **Verify** calculates quality profiles using half-kg rounding, adjacent unchanged weights, missingness, plausibility, spread and peer comparisons. Two independent warnings give high priority. A modified z-score uses 0.6745 times the deviation from the peer median divided by the median absolute deviation. Undefined comparisons are unavailable. Visits save one independent weight and optional equipment note without changing source measurements.
+- **Prioritise** reviews six monthly slots. Two successive weight declines prompt review. A gap breaks the sequence. Previously vulnerable children use baseline SAM/MAM and a missed scheduled slot, with the 15th as fallback. Children default to active. Dated inactive, transfer and exception rows exclude missed visits. Urgent source alerts bypass centre checks. Concerns can overlap and remain visible while the underlying data persist.
+- **Act & Close** records role, person, due date, assessment, referral, outcome, closure and event history. All non-closed cases count as open. Overdue means the deadline precedes the review date. Assessment and closure notes are required, plus completed outcomes for every referral.
+- **REST** uses GET /api/priorities, GET and POST /api/cases, PATCH /api/cases/{id} with Assign, Assessment, Status, Refer, Outcome or Close actions, GET and POST /api/visits and POST /api/visits/{id}/verify. Existing health, sync, mock tracker and quality endpoints remain available.
+
+## Synthetic evaluation
+
+Each of ten seeds generates 100 independent centres of 30 children with six monthly records. Each centre has a 60% chance of ordinary measurements and 10% each of half-kg rounding, repeated readings, +0.3 kg offset or mixed errors. The quality engine sees only reported observations. Frozen default rules rank centres by priority, warning count and code. The simulation draws 20 random visits, takes the top 20, or takes the top 15 plus five random remaining centres. These budgets differ from the smaller interactive visit batches.
+
+The selection metrics use hidden problem labels after ranking. Precision divides affected centres visited by visits, recall divides by affected centres and false-positive rate divides ordinary visits by ordinary centres. Yield is precision times 100. For random selection this false-positive rate measures ordinary-centre sampling. A separate check compares eight sampled final readings with independently noisy repeats at the same underlying weight. At least two absolute differences of 0.20 kg or more confirm a simulated discrepancy. The confirmed column includes ordinary centres with such differences. The confirmed_injected column counts only affected centres with a discrepancy. Strong injected patterns and this sampling model limit generalisation. These numbers do not estimate clinical or field accuracy.
+
+## Scope and limitations
+
+The tracker, children, equipment fault, personnel, deadlines, referrals and repeat readings are simulated. There is no real dispatch, clinical validation, WHO growth scoring, authentication, notification service, scheduler, live integration or Isolation Forest. Exclusions are supported as database records without an administrative editor. The single-user demonstration is intended for synthetic records only. See [progress](docs/PROGRESS.md).

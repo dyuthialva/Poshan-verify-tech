@@ -461,6 +461,9 @@ def load_synthetic_data_to_db(dataset: GeneratedDataset, reset: bool = False) ->
 
     if reset:
         # Delete child/dependent records in dependency-safe order before reloading.
+        from app.models.workflow import CaseEvent, Exclusion
+        CaseEvent.query.delete()
+        Exclusion.query.delete()
         Referral.query.delete()
         FollowUpCase.query.delete()
         VerificationRecord.query.delete()
