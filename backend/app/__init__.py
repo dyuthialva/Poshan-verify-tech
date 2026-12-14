@@ -1,0 +1,38 @@
+"""Flask application factory for Poshan Verify."""
+
+import os
+
+from flask import Flask
+
+from app.config import CONFIG_MAP, INSTANCE_DIR
+from app.extensions import db
+from app.routes.health_routes import health_bp
+from app.utils.errors import register_error_handlers
+
+
+def create_app(config_name: str | None = None, config_overrides: dict | None = None) -> Flask:
+    """Create and configure a Flask application instance."""
+    resolved_env = (config_name or os.getenv("FLASK_ENV") or "development").lower()
+    if resolved_env not in CONFIG_MAP:
+        resolved_env = "development"
+
+    app = Flask(__name__, instance_path=str(INSTANCE_DIR), instance_relative_config=True)
+    app.config.from_object(CONFIG_MAP[resolved_env])
+    if config_overrides:
+        app.config.update(config_overrides)
+
+    app.json.sort_keys = False
+    INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+
+    db.init_app(app)
+
+    # Register models and initialize tables for configured SQLite database.
+    from app import models  # noqa: F401
+
+    with app.app_context():
+        db.create_all()
+
+    app.register_blueprint(health_bp)
+    register_error_handlers(app)
+
+    return app

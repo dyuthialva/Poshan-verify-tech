@@ -29,6 +29,10 @@ dist-ssr/
 *.sqlite3-shm
 instance/
 data/generated/
+data/synthetic/*
+!data/synthetic/.gitkeep
+data/evaluation/*
+!data/evaluation/.gitkeep
 *.log
 
 # Environment variables, secrets, and private data
