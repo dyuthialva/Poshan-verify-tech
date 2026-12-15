@@ -1,0 +1,41 @@
+Poshan Verify final execution log
+Date: 2026-12-15
+Platform: Windows
+Python: 3.11.9
+pytest: 8.4.2
+
+Backend:
+Command: D:\Projects\Poshan-verify-tech\backend\.venv\Scripts\python.exe -m pytest -v
+Result: 28 passed in 19.43 seconds
+
+Frontend lint:
+Command: npm run lint
+Result: passed
+
+Frontend build:
+Command: npm run build
+Result: passed
+Vite: 6.4.6
+Modules transformed: 2057
+Build time: 6.37 seconds
+
+Demo reset:
+Result: Synthetic demo ready
+
+Live health:
+HTTP 200
+database: connected
+
+Live frontend:
+HTTP 200
+Content-Type: text/html
+
+Live prototype login:
+CDPO login: authenticated
+Invalid passcode: HTTP 401
+
+Live mock sync:
+status: success
+referrals imported: 7
+duplicate/skipped records: 12630
+validation errors: 0

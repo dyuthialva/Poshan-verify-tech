@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import wraps
 
-from flask import current_app, g, request, session
+from flask import current_app, g, has_request_context, request, session
 
 from app.utils.errors import AppError
 
@@ -81,6 +81,8 @@ ROLE_CATALOG = {
 
 def resolve_current_actor() -> dict | None:
     """Resolve authenticated prototype actor from Flask session or X-Demo-Role header."""
+    if not has_request_context():
+        return None
     if not current_app.config.get("RBAC_ENABLED", True):
         return {"role": ROLE_CDPO, "actor_name": "Prototype CDPO", "auth_mode": "rbac_disabled"}
 

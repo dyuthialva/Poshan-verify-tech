@@ -149,3 +149,15 @@ def test_exclusion_reasons_transparent_monitoring_and_revocation():
     after = client.get("/api/priorities").get_json()
     assert after["excluded_count"] == 0
     assert any(c["id"] == target["id"] and "Missing" in c["reasons"] for c in after["concerns"])
+
+
+def test_workflow_services_safe_outside_http_request_context():
+    from app.services.workflow import generate, screening, update
+
+    app, _ = _seeded_client()
+    with app.app_context():
+        result = generate(42)
+        assert result["created"] == 2
+        concern = screening()["concerns"][0]
+        created = update({"child_id": concern["id"]})
+        assert created["status"] == "Open"

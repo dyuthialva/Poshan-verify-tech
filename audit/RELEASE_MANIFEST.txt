@@ -1,0 +1,37 @@
+Poshan Verify competition release manifest
+Created: 2026-12-15
+
+Included deliverables:
+- audit/FINAL_IMPLEMENTATION_REPORT.md
+- audit/FINAL_STATISTICAL_METHODOLOGY.md
+- audit/FINAL_EXPERIMENTAL_RESULTS.md
+- audit/FINAL_PPT_NUMBERS.md
+- audit/FINAL_PPT_ALIGNMENT.md
+- audit/FINAL_TEST_REPORT.md
+- audit/TEST_EXECUTION_LOG.txt
+- audit/FINAL_DEMO_GUIDE.md
+- audit/FINAL_JURY_QA.md
+- audit/FINAL_KNOWN_LIMITATIONS.md
+- audit/FINAL_FEATURE_STATUS.md
+- audit/FINAL_TECHNICAL_STUDY_GUIDE.md
+- audit/FINAL_COMPLETION_PROGRESS.md
+- audit/screenshots/README.md
+- frontend/public/simulation/results.json
+- frontend/public/simulation/runs.csv
+- frontend/public/simulation/summary.csv
+- frontend/public/simulation/baseline_results.json
+- frontend/public/simulation/baseline_runs.csv
+- frontend/public/simulation/baseline_summary.csv
+- frontend/public/simulation/extended_scenarios.csv
+- data/public/who_2006/PROVENANCE.md
+- README.md
+- docs/DEMO_GUIDE.md
+- docs/PROGRESS.md
+
+Excluded:
+- backend/.venv
+- frontend/node_modules
+- frontend/dist
+- secrets
+- private credentials
+- private personal data
