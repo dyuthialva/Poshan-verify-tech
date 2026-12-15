@@ -37,6 +37,8 @@ import {
   Tooltip,
   BarChart,
   Bar,
+  Legend,
+  ReferenceLine,
   PieChart,
   Pie,
   Cell,
@@ -65,11 +67,39 @@ async function api(path, data, method = "POST") {
   if (!res.ok) throw Error(json.error?.message || "Request failed");
   return json;
 }
+const DEMO_PASSCODES = {
+  CDPO: "demo-cdpo",
+  SUPERVISOR: "demo-sup",
+  HEALTHCARE: "demo-hc",
+  AWW: "demo-aww",
+};
+
 async function load() {
-  const [quality, p, cases, visits] = await Promise.all(
-    ["quality/centres", "priorities", "cases", "visits"].map((x) => api(x)),
-  );
-  return { centres: quality.centres, p, cases, visits };
+  const [quality, p, cases, visits, auth, roles, syncStatus, exclData] =
+    await Promise.all(
+      [
+        "quality/centres",
+        "priorities",
+        "cases",
+        "visits",
+        "auth/me",
+        "auth/roles",
+        "sync/status",
+        "exclusions",
+      ].map((x) => api(x)),
+    );
+  return {
+    centres: quality.centres,
+    peerBenchmarks: quality.peer_benchmarks || {},
+    p,
+    cases,
+    visits,
+    auth,
+    roles: roles.roles || [],
+    syncStatus,
+    exclusions: exclData.exclusions || [],
+    exclusionReasons: exclData.reasons || {},
+  };
 }
 export default function App() {
   return (
@@ -99,7 +129,12 @@ function Shell() {
     say("");
     try {
       const result = await api(url, data, method);
-      if (url === "sync") {
+      if (
+        url === "sync" ||
+        url.startsWith("auth/") ||
+        url.startsWith("exclusions") ||
+        url === "cases/escalate"
+      ) {
         set(await load());
       } else {
         const key = url.split("/")[0];
@@ -109,9 +144,11 @@ function Shell() {
       say(
         url === "sync"
           ? "Measurements synchronised"
-          : result.difference != null
-            ? "Difference recorded · " + result.difference + " kg"
-            : "Saved successfully",
+          : url === "cases/escalate"
+            ? `Escalation sweep complete · ${result.escalated_count} escalated`
+            : result.difference != null
+              ? "Difference recorded · " + result.difference + " kg"
+              : "Saved successfully",
       );
       return result;
     } catch (e) {
@@ -120,8 +157,10 @@ function Shell() {
       lock(false);
     }
   }
+  const can = (perm) => state?.auth?.permissions?.includes(perm);
+  const [loginRole, setLoginRole] = useState("CDPO");
   return (
-    <Context.Provider value={{ ...state, save }}>
+    <Context.Provider value={{ ...state, save, can }}>
       <aside className={show ? "show" : ""}>
         <div className="brand">
           <Sprout size={31} /> Poshan Verify
@@ -140,7 +179,7 @@ function Shell() {
         </footer>
       </aside>
       <main>
-        <header>
+        <header className="flex-wrap gap-2">
           <button
             className="mobile"
             aria-label="Menu"
@@ -150,6 +189,57 @@ function Shell() {
           </button>
           <span>Prototype • Synthetic child-level data</span>
           <span>Demo date · {state?.p.day}</span>
+          {state && (
+            <div className="flex items-center gap-2">
+              <span className="badge secondary">
+                {state.auth?.authenticated
+                  ? `Role: ${state.auth.role}`
+                  : "Signed out (read-only)"}
+              </span>
+              <select
+                aria-label="Prototype role"
+                value={state.auth?.authenticated ? state.auth.role : loginRole}
+                onChange={async (e) => {
+                  const r = e.target.value;
+                  setLoginRole(r);
+                  await save("auth/login", {
+                    role: r,
+                    passcode: DEMO_PASSCODES[r],
+                  });
+                }}
+                style={{ width: "auto", padding: "4px 8px", fontSize: "12px" }}
+              >
+                {(state.roles || []).map((r) => (
+                  <option key={r.role} value={r.role}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+              {state.auth?.authenticated ? (
+                <button
+                  type="button"
+                  className="secondary"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                  onClick={() => save("auth/logout", {})}
+                >
+                  Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  style={{ padding: "5px 10px", fontSize: "12px" }}
+                  onClick={() =>
+                    save("auth/login", {
+                      role: loginRole,
+                      passcode: DEMO_PASSCODES[loginRole],
+                    })
+                  }
+                >
+                  Prototype sign-in
+                </button>
+              )}
+            </div>
+          )}
         </header>
         <div className="wrap">
           <div className="row">
@@ -212,7 +302,7 @@ function Badge({ children }) {
 const pending = (c) =>
   c.referrals.some((r) => r.status !== "COMPLETED" || !r.notes?.trim());
 function Overview() {
-  const { centres, p, cases, visits } = useContext(Context);
+  const { centres, p, cases, visits, syncStatus } = useContext(Context);
   const attention = centres.filter((c) => c.independent_warning_count);
   const dist = Object.keys(colors).map((name) => ({
     name,
@@ -323,6 +413,51 @@ function Overview() {
         </div>
         <Centres list={attention} choose={null} />
       </section>
+      <section className="mt-4">
+        <div className="row">
+          <h2>Tracker synchronisation status & history</h2>
+          <Badge>
+            {syncStatus?.status === "synced" ? "Synced" : "Seeded baseline"}
+          </Badge>
+        </div>
+        <small>
+          Simulated tracker integration via swappable BasePoshanTrackerClient
+          boundary; zero live government API access.
+          {syncStatus?.last_successful_sync_at &&
+            ` Last synced: ${syncStatus.last_successful_sync_at}.`}
+        </small>
+        {syncStatus?.recent_runs?.length > 0 && (
+          <div className="overflow-auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th>Imported (C / Ch / M / Ref)</th>
+                  <th>Duplicates skipped</th>
+                  <th>Validation errors</th>
+                </tr>
+              </thead>
+              <tbody>
+                {syncStatus.recent_runs.map((run) => (
+                  <tr key={run.id}>
+                    <td>{run.source_name}</td>
+                    <td>
+                      <Badge>{run.status}</Badge>
+                    </td>
+                    <td>
+                      {run.centres_imported} / {run.children_imported} /{" "}
+                      {run.measurements_imported} / {run.referrals_imported}
+                    </td>
+                    <td>{run.records_skipped}</td>
+                    <td>{run.validation_errors}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </>
   );
 }
@@ -410,6 +545,9 @@ function Verify() {
       .includes(q.toLowerCase()),
   );
   const c = list.find((x) => String(x.centre_id) === id) || list[0];
+  const vis = c?.visualisations || {};
+  const precision = vis.device_precision || {};
+  const whzDist = vis.whz_distribution || {};
   return (
     <>
       <div className="split">
@@ -430,10 +568,22 @@ function Verify() {
         {c && (
           <section>
             <div className="row">
-              <h2>{c.centre_name}</h2>
+              <div>
+                <h2>{c.centre_name}</h2>
+                <small>
+                  {c.sector_name} · Period: {c.reporting_period} ·{" "}
+                  {c.independent_warning_count} independent warning(s)
+                </small>
+              </div>
               <Badge>{c.priority}</Badge>
             </div>
-            <div className="flex gap-6 my-3">
+            {c.priority === "Insufficient data" && (
+              <div className="badge amber mt-2 block">
+                Insufficient sample size ({c.metrics.plausible_count} valid
+                records) — automated statistical flags are suppressed.
+              </div>
+            )}
+            <div className="flex flex-wrap gap-6 my-3">
               {["rounding", "repeated", "missing"].map((k) => (
                 <div key={k}>
                   <small className="capitalize">{k}</small>
@@ -441,21 +591,86 @@ function Verify() {
                   {c.peer_comparison[k + "_modified_z"] ?? "—"} z
                 </div>
               ))}
+              <div>
+                <small>Scale step</small>
+                <b>
+                  {precision.estimated_step_kg != null
+                    ? precision.estimated_step_kg + " kg"
+                    : "—"}
+                </b>
+              </div>
+              <div>
+                <small>WHZ SD</small>
+                <b>{c.metrics.whz_std ?? "—"}</b>
+              </div>
             </div>
             <small>
-              Peer comparison uses modified z-scores relative to the median.
-              Positive values are above peers.
+              {precision.note} Peer comparison uses median and MAD with a
+              small-MAD floor ({c.peer_comparison.mad_safeguard}).
             </small>
             <h3>Weight distribution · records per kg interval</h3>
             <ResponsiveContainer width="100%" height={115}>
-              <BarChart data={p.distribution[c.centre_id]}>
+              <BarChart
+                data={
+                  vis.weight_distribution?.length
+                    ? vis.weight_distribution
+                    : p.distribution[c.centre_id]
+                }
+              >
                 <XAxis dataKey="kg" />
                 <YAxis width={35} />
                 <Tooltip />
                 <Bar dataKey="count" fill="#108478" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-            <h3>Quality findings</h3>
+            <h3>
+              Terminal-digit histogram (0–9) · Observed % vs 10% expected
+              {c.metrics.terminal_digit_chi2 != null &&
+                ` (χ² = ${c.metrics.terminal_digit_chi2}, p = ${c.metrics.terminal_digit_p_value})`}
+            </h3>
+            <ResponsiveContainer width="100%" height={125}>
+              <BarChart data={vis.terminal_digit_histogram || []}>
+                <XAxis dataKey="digit" />
+                <YAxis width={38} unit="%" />
+                <Tooltip />
+                <ReferenceLine y={10} stroke="#d68a1a" strokeDasharray="3 3" />
+                <Bar
+                  dataKey="observed_pct"
+                  name="Observed %"
+                  fill="#08675d"
+                  radius={[3, 3, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+            {whzDist.valid_whz_count > 0 && (
+              <>
+                <h3>
+                  WHO WHZ distribution (n = {whzDist.valid_whz_count}, mean{" "}
+                  {whzDist.whz_mean}, SD {whzDist.whz_std}) vs reference N(0,1)
+                </h3>
+                <ResponsiveContainer width="100%" height={135}>
+                  <BarChart data={whzDist.bins || []}>
+                    <XAxis dataKey="bin" />
+                    <YAxis width={38} unit="%" />
+                    <Tooltip />
+                    <Legend />
+                    <Bar
+                      dataKey="observed_pct"
+                      name="Observed %"
+                      fill="#108478"
+                      radius={[3, 3, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="who_reference_pct"
+                      name="WHO Ref %"
+                      fill="#94c8bb"
+                      radius={[3, 3, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </>
+            )}
+            <h3>Quality findings & explainable priority</h3>
             {c.reasons.map((x) => (
               <p key={x}>{x}</p>
             ))}
@@ -463,6 +678,57 @@ function Verify() {
             {c.recommended_actions.map((x) => (
               <p key={x}>{x}</p>
             ))}
+            {c.indicators?.length > 0 && (
+              <>
+                <h3>Indicator breakdown vs peer median</h3>
+                <div className="overflow-auto">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Indicator</th>
+                        <th>Value</th>
+                        <th>Num / Denom</th>
+                        <th>Peer med (Z)</th>
+                        <th>Threshold</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {c.indicators.map((ind) => (
+                        <tr key={ind.key}>
+                          <td>
+                            <b>{ind.label}</b>{" "}
+                            {ind.flagged && (
+                              <Badge>
+                                {ind.counts_as_independent_warning
+                                  ? "Warning"
+                                  : "Note"}
+                              </Badge>
+                            )}
+                            <small>{ind.explanation}</small>
+                            <small>Limitation: {ind.limitations}</small>
+                          </td>
+                          <td>
+                            {ind.value ?? "—"} {ind.unit}
+                          </td>
+                          <td>
+                            {ind.numerator != null
+                              ? `${ind.numerator} / ${ind.denominator}`
+                              : `n = ${ind.denominator}`}
+                          </td>
+                          <td>
+                            {ind.peer_median ?? "—"} (
+                            {ind.modified_z != null ? `${ind.modified_z} z` : "—"})
+                          </td>
+                          <td>
+                            <small>{ind.threshold}</small>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
           </section>
         )}
       </div>
@@ -601,14 +867,85 @@ function Queue({ groups, rows, render, detail }) {
   );
 }
 function Prioritise() {
-  const { p, cases, save } = useContext(Context);
+  const { p, cases, save, exclusions, exclusionReasons } = useContext(Context);
   const go = useNavigate();
+  const [showExcl, setShowExcl] = useState(false);
   return (
     <>
-      <p className="mb-4">
-        Urgent source alerts bypass centre verification. Growth changes prompt
-        review only and do not establish a diagnosis.
-      </p>
+      <div className="row mb-4">
+        <p>
+          Urgent source alerts bypass centre verification. Growth changes prompt
+          review only and do not establish a diagnosis.
+        </p>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => setShowExcl(!showExcl)}
+        >
+          Documented exceptions ({p.excluded_count || 0} active)
+        </button>
+      </div>
+      {showExcl && (
+        <section className="mb-4">
+          <h2>Documented child exceptions (audit trail)</h2>
+          <small>
+            Children with active documented exceptions are excluded from
+            unresolved missed-visit alerts without silently deleting them from
+            monitoring.
+          </small>
+          {exclusions?.length ? (
+            <div className="overflow-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Child</th>
+                    <th>Reason</th>
+                    <th>Period</th>
+                    <th>Recorded by</th>
+                    <th>Notes</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {exclusions.map((ex) => (
+                    <tr key={ex.id}>
+                      <td>
+                        {ex.child_name} ({ex.child_code})
+                      </td>
+                      <td>{ex.kind_label}</td>
+                      <td>
+                        {ex.start} to {ex.end || "open"}
+                      </td>
+                      <td>
+                        {ex.recorded_by} ({ex.recorded_role || "—"})
+                      </td>
+                      <td>{ex.notes}</td>
+                      <td>
+                        {ex.revoked_at ? (
+                          <Badge>Closed</Badge>
+                        ) : (
+                          <button
+                            type="button"
+                            className="secondary"
+                            style={{ padding: "4px 8px", fontSize: "12px" }}
+                            onClick={() =>
+                              save(`exclusions/${ex.id}/revoke`, {}, "PATCH")
+                            }
+                          >
+                            Revoke
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p>No documented exceptions recorded yet.</p>
+          )}
+        </section>
+      )}
       <Queue
         rows={p.concerns}
         groups={{
@@ -677,6 +1014,52 @@ function Prioritise() {
               >
                 {active ? "View active case" : "Create Case"}
               </button>
+              <form
+                className="mt-4"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const fd = Object.fromEntries(new FormData(e.target));
+                  const res = await save("exclusions", {
+                    child_id: r.id,
+                    ...fd,
+                  });
+                  if (res) e.target.reset();
+                }}
+              >
+                <h3>Record documented exception</h3>
+                <select name="kind" required defaultValue="migration">
+                  {Object.entries(exclusionReasons || {})
+                    .filter(([k]) => !["inactive", "exception"].includes(k))
+                    .map(([k, lbl]) => (
+                      <option key={k} value={k}>
+                        {lbl}
+                      </option>
+                    ))}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    name="start"
+                    required
+                    defaultValue={p.day}
+                    aria-label="Start date"
+                  />
+                  <input
+                    type="date"
+                    name="end"
+                    aria-label="End date (optional)"
+                  />
+                </div>
+                <input
+                  name="notes"
+                  required
+                  placeholder="Supporting notes (e.g., family migrated to Pune)"
+                  aria-label="Exception notes"
+                />
+                <button type="submit" className="secondary">
+                  Save exception
+                </button>
+              </form>
             </>
           );
         }}
@@ -685,30 +1068,49 @@ function Prioritise() {
   );
 }
 function Cases() {
-  const { cases } = useContext(Context);
+  const { cases, save } = useContext(Context);
   return (
-    <Queue
-      rows={cases}
-      groups={{
-        Open: (c) => c.status !== "Closed",
-        "Pending referrals": pending,
-        Overdue: (c) => c.overdue,
-        Closed: (c) => c.status === "Closed",
-      }}
-      render={(c) => (
-        <>
-          <div className="row">
-            <b>{c.name}</b>
-            <Badge>{c.status}</Badge>
-          </div>
-          <small>
-            {c.assigned_role || "Unassigned"} · Due {c.due_date}
-          </small>
-          {c.overdue && <Badge>Overdue</Badge>}
-        </>
-      )}
-      detail={(c) => <CaseDetail c={c} />}
-    />
+    <>
+      <div className="row mb-3">
+        <small>
+          Overdue cases escalate once without duplicate events. Case closure
+          documents follow-up completion and does not imply clinical recovery.
+        </small>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => save("cases/escalate", {})}
+        >
+          Run overdue escalation sweep
+        </button>
+      </div>
+      <Queue
+        rows={cases}
+        groups={{
+          Open: (c) => c.status !== "Closed",
+          "Pending referrals": pending,
+          Overdue: (c) => c.overdue,
+          Escalated: (c) => (c.escalation_level || 0) > 0,
+          Closed: (c) => c.status === "Closed",
+        }}
+        render={(c) => (
+          <>
+            <div className="row">
+              <b>{c.name}</b>
+              <Badge>{c.status}</Badge>
+            </div>
+            <small>
+              {c.assigned_role || "Unassigned"} · Due {c.due_date}
+            </small>
+            {c.overdue && <Badge>Overdue</Badge>}
+            {(c.escalation_level || 0) > 0 && (
+              <Badge>Escalated → {c.escalated_to_role}</Badge>
+            )}
+          </>
+        )}
+        detail={(c) => <CaseDetail c={c} />}
+      />
+    </>
   );
 }
 function CaseDetail({ c }) {
@@ -721,6 +1123,7 @@ function CaseDetail({ c }) {
     "Assessment",
     "Status",
     waiting ? "Outcome" : "Refer",
+    ...(c.overdue && !(c.escalation_level > 0) ? ["Escalate"] : []),
   ];
   return (
     <>
@@ -734,7 +1137,15 @@ function CaseDetail({ c }) {
       <p>
         {c.assigned_role || "Unassigned"} {c.assigned_to} · Due {c.due_date}{" "}
         {c.overdue && <Badge>Overdue</Badge>}
+        {(c.escalation_level || 0) > 0 && (
+          <Badge>Escalated → {c.escalated_to_role}</Badge>
+        )}
       </p>
+      {c.follow_up_plan && (
+        <p>
+          <b>Follow-up plan:</b> {c.follow_up_plan}
+        </p>
+      )}
       {c.referrals.map((r) => (
         <article key={r.id}>
           {r.facility_name} · {r.reason}
@@ -835,10 +1246,15 @@ function CaseDetail({ c }) {
               </label>
             ) : action === "Refer" ? (
               <>
+                <select name="facility_type" defaultValue="PHC">
+                  <option value="PHC">PHC</option>
+                  <option value="NRC">NRC</option>
+                  <option value="CHC">CHC</option>
+                </select>
                 <input
                   name="facility"
                   required
-                  placeholder="PHC name"
+                  placeholder="Facility name"
                   aria-label="Facility"
                 />
                 <input
@@ -848,15 +1264,34 @@ function CaseDetail({ c }) {
                   aria-label="Reason"
                 />
               </>
-            ) : (
+            ) : action === "Escalate" ? (
               <label>
-                {action === "Close"
-                  ? "Closure summary"
-                  : action === "Outcome"
-                    ? "Referral outcome"
-                    : "Assessment"}
-                <textarea name="note" required />
+                Escalation reason (to CDPO)
+                <textarea
+                  name="note"
+                  required
+                  defaultValue={`Overdue beyond ${c.due_date}`}
+                />
               </label>
+            ) : (
+              <>
+                <label>
+                  {action === "Close"
+                    ? "Closure summary (does not imply clinical recovery)"
+                    : action === "Outcome"
+                      ? "Referral outcome"
+                      : "Assessment"}
+                  <textarea name="note" required />
+                </label>
+                {(action === "Assessment" || action === "Close") && (
+                  <input
+                    name="follow_up_plan"
+                    defaultValue={c.follow_up_plan || ""}
+                    placeholder="Follow-up plan (optional, e.g. reweigh in 14 days)"
+                    aria-label="Follow-up plan"
+                  />
+                )}
+              </>
             )}
             <button>
               {action === "Close"

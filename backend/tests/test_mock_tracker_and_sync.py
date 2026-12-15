@@ -84,6 +84,9 @@ def test_sync_imports_deduplicates_and_records_status(tmp_path):
     assert before_data["last_successful_sync_at"] is None
     assert before_data["database_totals"]["centres"] == 0
 
+    # Authenticate as prototype CDPO before triggering sync
+    assert client.post("/api/auth/login", json={"role": "CDPO", "passcode": "demo-cdpo"}).status_code == 200
+
     # First sync imports all records
     sync_one = client.post("/api/sync")
     assert sync_one.status_code == 200

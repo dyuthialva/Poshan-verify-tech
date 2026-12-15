@@ -21,6 +21,10 @@ class FollowUpCase(db.Model):
     assigned_role = db.Column(db.String(40), nullable=True)
     assigned_to = db.Column(db.String(100), nullable=True)
     due_date = db.Column(db.Date, nullable=True)
+    follow_up_plan = db.Column(db.Text, nullable=True)
+    escalation_level = db.Column(db.Integer, nullable=False, default=0)
+    escalated_at = db.Column(db.DateTime, nullable=True)
+    escalated_to_role = db.Column(db.String(40), nullable=True)
     outcome_notes = db.Column(db.Text, nullable=True)
     opened_at = db.Column(db.DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     closed_at = db.Column(db.DateTime, nullable=True)
@@ -43,6 +47,10 @@ class FollowUpCase(db.Model):
             "assigned_role": self.assigned_role,
             "assigned_to": self.assigned_to,
             "due_date": self.due_date.isoformat() if self.due_date else None,
+            "follow_up_plan": self.follow_up_plan,
+            "escalation_level": self.escalation_level,
+            "escalated_at": self.escalated_at.isoformat() if self.escalated_at else None,
+            "escalated_to_role": self.escalated_to_role,
             "outcome_notes": self.outcome_notes,
             "opened_at": self.opened_at.isoformat() if self.opened_at else None,
             "closed_at": self.closed_at.isoformat() if self.closed_at else None,

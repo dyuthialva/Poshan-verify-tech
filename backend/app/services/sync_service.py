@@ -324,6 +324,7 @@ def get_sync_status() -> dict:
         .first()
     )
     latest_run = SyncRun.query.order_by(SyncRun.id.desc()).first()
+    recent_runs = [r.to_dict() for r in SyncRun.query.order_by(SyncRun.id.desc()).limit(10).all()]
 
     return {
         "status": "synced" if last_success else "never_synced",
@@ -331,6 +332,7 @@ def get_sync_status() -> dict:
             last_success.completed_at.isoformat() if last_success and last_success.completed_at else None
         ),
         "latest_run": latest_run.to_dict() if latest_run else None,
+        "recent_runs": recent_runs,
         "database_totals": _get_database_totals(),
     }
 

@@ -6,7 +6,8 @@ import pandas as pd
 from flask import current_app
 
 from app.analytics.quality_engine import QualityThresholds, evaluate_all_centres
-from app.models import AnganwadiCentre, Measurement
+from app.models import AnganwadiCentre, Child, Measurement
+from app.models.workflow import Exclusion
 from app.utils.errors import AppError
 
 
@@ -20,25 +21,45 @@ def _load_thresholds_from_config() -> QualityThresholds:
         peer_mad_z_threshold=float(cfg.get("QUALITY_PEER_MAD_Z_THRESHOLD", 4.0)),
         min_weight_std_kg=float(cfg.get("QUALITY_MIN_WEIGHT_STD_KG", 1.70)),
         scale_shift_threshold_kg=float(cfg.get("QUALITY_SCALE_SHIFT_THRESHOLD_KG", 0.28)),
+        min_mad_pct=float(cfg.get("QUALITY_MIN_MAD_PCT", 1.5)),
+        min_mad_kg=float(cfg.get("QUALITY_MIN_MAD_KG", 0.08)),
+        who_implausible_threshold_pct=float(cfg.get("QUALITY_WHO_IMPLAUSIBLE_PCT", 5.0)),
+        min_whz_std=float(cfg.get("QUALITY_MIN_WHZ_STD", 0.65)),
+        max_whz_std=float(cfg.get("QUALITY_MAX_WHZ_STD", 1.55)),
     )
 
 
 def _fetch_operational_dataframes() -> tuple[pd.DataFrame, pd.DataFrame]:
     centres = [c.to_dict() for c in AnganwadiCentre.query.order_by(AnganwadiCentre.centre_code).all()]
-    measurements = [
-        {
-            "id": m.id,
-            "centre_id": m.centre_id,
-            "child_id": m.child_id,
-            "visit_index": m.visit_index,
-            "visit_month": m.visit_month,
-            "age_months": m.age_months,
-            "weight_kg": m.weight_kg,
-            "height_cm": m.height_cm,
-            "is_missing": m.is_missing,
-        }
-        for m in Measurement.query.all()
-    ]
+    sex_by_child = {ch.id: ch.sex for ch in Child.query.all()}
+    exclusions_by_child: dict[int, list[Exclusion]] = {}
+    for ex in Exclusion.query.all():
+        if ex.revoked_at is None:
+            exclusions_by_child.setdefault(ex.child_id, []).append(ex)
+
+    measurements = []
+    for m in Measurement.query.all():
+        sched = m.scheduled_date
+        is_excluded = any(
+            ex.start <= sched and (ex.end is None or sched <= ex.end)
+            for ex in exclusions_by_child.get(m.child_id, [])
+        )
+        measurements.append(
+            {
+                "id": m.id,
+                "centre_id": m.centre_id,
+                "child_id": m.child_id,
+                "sex": sex_by_child.get(m.child_id),
+                "visit_index": m.visit_index,
+                "visit_month": m.visit_month,
+                "scheduled_date": m.scheduled_date,
+                "age_months": m.age_months,
+                "weight_kg": m.weight_kg,
+                "height_cm": m.height_cm,
+                "is_missing": m.is_missing,
+                "is_excluded": is_excluded,
+            }
+        )
     return pd.DataFrame(centres), pd.DataFrame(measurements)
 
 
@@ -53,6 +74,7 @@ def get_all_centre_quality_profiles(priority_filter: str | None = None) -> dict:
     return {
         "count": len(centres),
         "centres": centres,
+        "peer_benchmarks": result["summary"]["peer_benchmarks"],
         "thresholds_used": result["summary"]["thresholds_used"],
     }
 

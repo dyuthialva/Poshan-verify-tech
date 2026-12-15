@@ -14,6 +14,7 @@ def test_demo_workflow():
     with app.app_context():
         load_synthetic_data_to_db(generate_synthetic_dataset())
         client = app.test_client()
+        assert client.post("/api/auth/login", json={"role": "CDPO", "passcode": "demo-cdpo"}).status_code == 200
 
         def concerns():
             return client.get("/api/priorities").json["concerns"]

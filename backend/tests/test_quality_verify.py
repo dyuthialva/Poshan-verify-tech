@@ -236,3 +236,106 @@ def test_quality_engine_never_references_evaluation_labels():
     combined = engine_src.read_text(encoding="utf-8") + service_src.read_text(encoding="utf-8")
     assert "injected_error_labels" not in combined
     assert "data/evaluation" not in combined
+
+
+def test_phase3_structured_indicators_visualisations_and_mad_safeguard():
+    dataset = generate_synthetic_dataset(seed=42, num_centres=30, children_per_centre=60)
+    app = create_app(config_name="testing")
+    with app.app_context():
+        load_synthetic_data_to_db(dataset, reset=True)
+
+    client = app.test_client()
+    res = client.get("/api/quality/centres").get_json()
+    by_code = {c["centre_code"]: c for c in res["centres"]}
+
+    # Preserve exact priority counts across 30 centres (1 High, 6 Review, 23 Routine)
+    counts = {}
+    for c in res["centres"]:
+        counts[c["priority"]] = counts.get(c["priority"], 0) + 1
+    assert counts == {PRIORITY_HIGH: 1, PRIORITY_REVIEW: 6, PRIORITY_ROUTINE: 23}
+
+    awc21 = by_code["AWC-021"]
+    assert awc21["priority"] == PRIORITY_HIGH
+    # Small-MAD floor prevents extreme >40 Z-scores while still cleanly flagging AWC-021 (>= 4.0)
+    assert 4.0 <= awc21["peer_comparison"]["rounding_modified_z"] < 15.0
+    assert 4.0 <= awc21["peer_comparison"]["repeated_modified_z"] < 20.0
+    assert awc21["peer_comparison"]["raw_repeated_modified_z"] > 40.0
+
+    # Structured indicators must expose required metadata fields
+    assert len(awc21["indicators"]) == 6
+    for ind in awc21["indicators"]:
+        for key in (
+            "key",
+            "label",
+            "value",
+            "numerator",
+            "denominator",
+            "reporting_period",
+            "threshold",
+            "explanation",
+            "recommended_action",
+            "limitations",
+        ):
+            assert key in ind
+
+    # Visualisations: 10 terminal digits, device precision, WHO WHZ distribution
+    vis = awc21["visualisations"]
+    assert len(vis["terminal_digit_histogram"]) == 10
+    assert sum(b["count"] for b in vis["terminal_digit_histogram"]) == awc21["metrics"]["plausible_count"]
+    assert vis["device_precision"]["estimated_step_kg"] == 0.01
+    assert vis["whz_distribution"]["valid_whz_count"] > 300
+    assert len(vis["whz_distribution"]["bins"]) == 7
+
+    # AWC-027 narrow distribution also reflected in terminal digit chi2 and WHZ SD
+    awc27 = by_code["AWC-027"]
+    assert awc27["priority"] == PRIORITY_REVIEW
+    assert awc27["metrics"]["terminal_digit_chi2"] > 100
+    assert awc27["metrics"]["whz_std"] > 1.55
+
+
+def test_device_precision_01kg_and_justified_exclusions_in_missingness(app):
+    from app.models.workflow import Exclusion
+
+    with app.app_context():
+        c = AnganwadiCentre(centre_code="AWC-EX", centre_name="Exclusion Test", sector_name="S1")
+        db.session.add(c)
+        db.session.flush()
+        for i in range(10):
+            ch = Child(
+                child_code=f"SYN-EX-{i}",
+                centre_id=c.id,
+                full_name=f"Ex Child {i}",
+                sex="M",
+                age_months_at_baseline=24 + i,
+                baseline_nutrition_status="NORMAL",
+            )
+            db.session.add(ch)
+            db.session.flush()
+            # Child 0 and 1 have missed measurement, but child 0 has active migration exclusion
+            is_miss = i < 2
+            db.session.add(
+                Measurement(
+                    measurement_code=f"SYN-M-EX-{i}",
+                    child_id=ch.id,
+                    centre_id=c.id,
+                    visit_month="2026-12",
+                    visit_index=1,
+                    scheduled_date=date(2026, 12, 15),
+                    measurement_date=None if is_miss else date(2026, 12, 15),
+                    age_months=24 + i,
+                    weight_kg=None if is_miss else round(11.1 + i * 0.3, 1),
+                    height_cm=None if is_miss else 86.0 + i,
+                    is_missing=is_miss,
+                )
+            )
+            if i == 0:
+                db.session.add(Exclusion(child_id=ch.id, kind="migration", start=date(2026, 12, 1)))
+        db.session.commit()
+
+    client = app.test_client()
+    prof = client.get("/api/quality/centres/AWC-EX").get_json()["centre"]
+    assert prof["metrics"]["raw_missing_count"] == 2
+    assert prof["metrics"]["excluded_missing_count"] == 1
+    assert prof["metrics"]["missing_count"] == 1
+    assert prof["metrics"]["effective_measurement_slots"] == 9
+    assert prof["visualisations"]["device_precision"]["estimated_step_kg"] == 0.1

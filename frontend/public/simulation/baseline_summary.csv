@@ -1,0 +1,4 @@
+method,population,problems,visited,flagged,flagged_visited,identified,confirmed,confirmed_injected,precision,recall,false_positive_rate,yield_per_100
+Random,1000,400,200,309,61,72,59,56,0.36,0.18,0.21333,36.0
+Rule-based,1000,400,200,309,200,199,153,153,0.995,0.4975,0.00167,99.5
+Combined,1000,400,200,309,160,162,130,130,0.81,0.405,0.06333,81.0

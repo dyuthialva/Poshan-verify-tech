@@ -6,10 +6,12 @@ from flask import Flask
 
 from app.config import CONFIG_MAP, INSTANCE_DIR
 from app.extensions import db
+from app.routes.auth_routes import auth_bp
 from app.routes.health_routes import health_bp
 from app.routes.mock_tracker_routes import mock_tracker_bp
 from app.routes.quality_routes import quality_bp
 from app.routes.sync_routes import sync_bp
+from app.services.scheduler import start_escalation_scheduler
 from app.utils.errors import register_error_handlers
 
 
@@ -37,11 +39,13 @@ def create_app(config_name: str | None = None, config_overrides: dict | None = N
         db.create_all()
 
     from app.routes.workflow import bp
+    app.register_blueprint(auth_bp)
     app.register_blueprint(bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(mock_tracker_bp)
     app.register_blueprint(quality_bp)
     app.register_blueprint(sync_bp)
     register_error_handlers(app)
+    start_escalation_scheduler(app)
 
     return app

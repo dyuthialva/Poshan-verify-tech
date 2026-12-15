@@ -29,6 +29,24 @@ class BaseConfig:
     QUALITY_PEER_MAD_Z_THRESHOLD = float(os.getenv("QUALITY_PEER_MAD_Z_THRESHOLD", "4.0"))
     QUALITY_MIN_WEIGHT_STD_KG = float(os.getenv("QUALITY_MIN_WEIGHT_STD_KG", "1.70"))
     QUALITY_SCALE_SHIFT_THRESHOLD_KG = float(os.getenv("QUALITY_SCALE_SHIFT_THRESHOLD_KG", "0.28"))
+    QUALITY_MIN_MAD_PCT = float(os.getenv("QUALITY_MIN_MAD_PCT", "1.5"))
+    QUALITY_MIN_MAD_KG = float(os.getenv("QUALITY_MIN_MAD_KG", "0.08"))
+    QUALITY_WHO_IMPLAUSIBLE_PCT = float(os.getenv("QUALITY_WHO_IMPLAUSIBLE_PCT", "5.0"))
+    QUALITY_MIN_WHZ_STD = float(os.getenv("QUALITY_MIN_WHZ_STD", "0.65"))
+    QUALITY_MAX_WHZ_STD = float(os.getenv("QUALITY_MAX_WHZ_STD", "1.55"))
+
+    # Prototype RBAC (synthetic demo only, non-personal passcodes) & configurable escalation SLA
+    RBAC_ENABLED = True
+    ALLOW_HEADER_ROLE_AUTH = True
+    PROTOTYPE_ROLE_PASSCODES = {
+        "AWW": "demo-aww",
+        "SUPERVISOR": "demo-sup",
+        "HEALTHCARE": "demo-hc",
+        "CDPO": "demo-cdpo",
+    }
+    ESCALATION_GRACE_DAYS = int(os.getenv("ESCALATION_GRACE_DAYS", "0"))
+    ESCALATION_TARGET_ROLE = os.getenv("ESCALATION_TARGET_ROLE", "CDPO")
+    ENABLE_BACKGROUND_ESCALATION = False
 
 
 class DevelopmentConfig(BaseConfig):
